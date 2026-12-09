@@ -72,3 +72,14 @@ def test_non_ascii_sequence_is_rejected_before_uppercasing(sequence, symbol):
 
 def test_unicode_header_and_whitespace_preserve_ascii_residues():
     assert normalize_sequence(">β header\na\tc\u2003d") == "ACD"
+
+
+@pytest.mark.parametrize("count", [-1, 4, 1.0, True, np.bool_(True)])
+def test_decoder_rejects_invalid_counts(count):
+    with pytest.raises(ValueError):
+        decode_probabilities(np.eye(3), sequence_length=count)
+
+
+def test_decoder_accepts_count_endpoints():
+    assert decode_probabilities(np.eye(3), sequence_length=0) == ("", ())
+    assert decode_probabilities(np.eye(3), sequence_length=np.int64(3))[0] == "HEC"

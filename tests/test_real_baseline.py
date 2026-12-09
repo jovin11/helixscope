@@ -30,7 +30,9 @@ def check_result(result, sequence, scores):
     assert result["prediction"] == labels
     maxima = scores.max(axis=1)
     np.testing.assert_allclose(result["confidence"], maxima, atol=JSON_ATOL, rtol=0)
+    assert all(value == round(value, 4) for value in result["confidence"])
     summary = result["summary"]
+    assert summary["mean_confidence"] == round(summary["mean_confidence"], 4)
     assert summary["mean_confidence"] == pytest.approx(maxima.mean(), abs=JSON_ATOL)
     assert summary["length"] == len(labels)
     assert summary["class_counts"] == dict(
