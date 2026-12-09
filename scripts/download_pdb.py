@@ -56,9 +56,7 @@ def read_manifest(path: Path) -> list[str]:
 
 def validate_pdb_id(pdb_id: str) -> None:
     if not PDB_ID_PATTERN.fullmatch(pdb_id):
-        raise ValueError(
-            f"{pdb_id!r} is not a valid four-character PDB identifier"
-        )
+        raise ValueError(f"{pdb_id!r} is not a valid four-character PDB identifier")
 
 
 def destination_for(output_dir: Path, pdb_id: str) -> Path:
@@ -153,12 +151,7 @@ def main(argv: list[str] | None = None) -> int:
         output_dir=args.output_dir,
         overwrite=args.overwrite,
     )
-    print(
-        "summary: "
-        f"downloaded={downloaded} "
-        f"skipped={skipped} "
-        f"failed={failed}"
-    )
+    print(f"summary: downloaded={downloaded} skipped={skipped} failed={failed}")
     return 1 if failed else 0
 
 
