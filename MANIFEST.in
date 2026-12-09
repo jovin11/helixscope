@@ -1,0 +1,2 @@
+include constraints/baseline-cpu.txt docs/BASELINE.md docs/MODEL_CARD.md
+include scripts/replay_baseline.py tests/fixtures/v1_scores.npz

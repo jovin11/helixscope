@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "helixscope"
-version = "1.0.0"
+version = "1.0.1"
 description = "Residue-level Q3 protein secondary structure prediction with a CNN-LSTM"
 readme = "README.md"
 requires-python = ">=3.9,<3.13"
@@ -24,7 +24,7 @@ server = ["gunicorn>=22,<24"]
 dev = [
     "pytest>=8,<9",
     "pytest-cov>=5,<7",
-    "ruff>=0.6,<1",
+    "ruff==0.15.20",
 ]
 
 [project.scripts]
@@ -33,6 +33,14 @@ pssp-predict = "cli:main"
 [tool.setuptools]
 package-dir = {"" = "python_service"}
 py-modules = ["app", "cli"]
+
+[tool.setuptools.package-data]
+pssp_model = ["baseline.json"]
+
+[tool.setuptools.data-files]
+"share/helixscope" = ["best_model_v2.keras"]
+"share/helixscope/public/templates" = ["public/templates/pssp.html"]
+"share/helixscope/public/static" = ["public/static/pssp.css", "public/static/pssp.js"]
 
 [tool.setuptools.packages.find]
 where = ["python_service"]
