@@ -110,16 +110,46 @@ curl --request POST http://127.0.0.1:5001/api/v1/predict \
   --data '{"sequence":"MKTIIALSYIFCLVFADYKDDDDK"}'
 ```
 
-Example response (confidence values abbreviated):
+Example response from the frozen checkpoint
 
 ```json
 {
   "sequence": "MKTIIALSYIFCLVFADYKDDDDK",
-  "prediction": "CCCHHHHHHHHHHHHCCCCCCCCC",
+  "prediction": "CCCCHHHHHHHHHHHHHHCCCCCC",
+  "confidence": [
+    0.4318,
+    0.4104,
+    0.3676,
+    0.3379,
+    0.3527,
+    0.3796,
+    0.4153,
+    0.4416,
+    0.4698,
+    0.4959,
+    0.5214,
+    0.5598,
+    0.5982,
+    0.6342,
+    0.6516,
+    0.64,
+    0.5909,
+    0.4926,
+    0.5533,
+    0.6262,
+    0.6641,
+    0.6699,
+    0.6506,
+    0.6113
+  ],
   "summary": {
+    "class_counts": {
+      "coil": 10,
+      "helix": 14,
+      "sheet": 0
+    },
     "length": 24,
-    "mean_confidence": 0.7412,
-    "class_counts": {"helix": 12, "sheet": 0, "coil": 12}
+    "mean_confidence": 0.5236
   }
 }
 ```
