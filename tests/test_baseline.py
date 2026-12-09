@@ -1,3 +1,7 @@
+import os
+import sys
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 from app import create_app
@@ -55,15 +59,48 @@ def test_service_errors(tmp_path):
         assert set(response.json) == {"error"}
 
 
-def test_training_protects_shipped_file(tmp_path):
-    frozen = resource_root() / CONTRACT["artifact"]
+def test_training_protects_existing_destinations(tmp_path, monkeypatch):
+    def unexpected(*args, **kwargs):
+        pytest.fail("Existing destination reached model initialization")
+
+    monkeypatch.setattr("pssp_model.training.build_model", unexpected)
+    monkeypatch.setitem(
+        sys.modules, "tensorflow.keras.models", SimpleNamespace(load_model=unexpected)
+    )
+    original = (resource_root() / CONTRACT["artifact"]).read_bytes()
+    copy = tmp_path / CONTRACT["artifact"]
+    copy.write_bytes(original)
+    hard = tmp_path / "hard.keras"
+    os.link(copy, hard)
     alias = tmp_path / "alias.keras"
-    alias.symlink_to(frozen)
-    for path in (frozen, alias):
-        with pytest.raises(ValueError, match="distinct"):
-            train_model(np.empty(0), np.empty(0), output_path=path)
-        with pytest.raises(ValueError, match="distinct"):
-            fine_tune_model(frozen, np.empty(0), np.empty(0), output_path=path)
+    alias.symlink_to(copy)
+    dangling = tmp_path / "dangling.keras"
+    dangling.symlink_to(tmp_path / "absent")
+    folder = tmp_path / "nested"
+    folder.mkdir()
+    x, y = np.zeros((2, 400, 20)), np.zeros((2, 400, 3))
+    for path in (copy, hard, alias, dangling, folder / ".." / copy.name):
+        with pytest.raises(FileExistsError):
+            train_model(x, y, output_path=path)
+        with pytest.raises(FileExistsError):
+            fine_tune_model(copy, x, y, output_path=path)
+        assert copy.read_bytes() == original
+    assert dangling.is_symlink() and not dangling.exists()
+
+
+def test_checkpoint_atomic_publication(tmp_path):
+    from pssp_model.training import _new_checkpoint
+
+    target = tmp_path / "result.keras"
+    with pytest.raises(FileExistsError), _new_checkpoint(target) as staged:
+        staged.write_bytes(b"candidate")
+        target.write_bytes(b"concurrent winner")
+    assert target.read_bytes() == b"concurrent winner"
+    assert not staged.exists()
+    other = tmp_path / "new.keras"
+    with _new_checkpoint(other) as staged:
+        staged.write_bytes(b"finished")
+    assert other.read_bytes() == b"finished"
 
 
 def test_invalid_admission_limit():
