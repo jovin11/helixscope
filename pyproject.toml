@@ -39,6 +39,7 @@ pssp_model = ["baseline.json"]
 
 [tool.setuptools.data-files]
 "share/helixscope" = ["best_model_v2.keras"]
+"share/helixscope/docs" = ["docs/BASELINE.md"]
 "share/helixscope/public/templates" = ["public/templates/pssp.html"]
 "share/helixscope/public/static" = ["public/static/pssp.css", "public/static/pssp.js"]
 

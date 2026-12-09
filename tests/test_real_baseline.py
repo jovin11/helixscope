@@ -104,3 +104,10 @@ def test_cli_text_and_json():
     )
     with np.load(FIXTURE) as fixture:
         check_result(json.loads(data), ALPHABET, fixture["scores_20"])
+
+
+def test_descriptor_provenance_is_installed():
+    document = resource_root() / CONTRACT["historical_replay_document"]
+    assert CONTRACT["candidate_validation_sha256"] in document.read_text(
+        encoding="utf-8"
+    )
