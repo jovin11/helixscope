@@ -10,20 +10,29 @@ from pathlib import Path
 
 import numpy as np
 
+from .baseline import CONTRACT, resource_root
 from .model import build_model
+
+
+def _check_destination(output_path: str | Path) -> None:
+    path = Path(output_path)
+    frozen = resource_root() / CONTRACT["artifact"]
+    if path.exists() and frozen.exists() and path.samefile(frozen):
+        raise ValueError("Choose an output path distinct from the frozen checkpoint.")
 
 
 def train_model(
     features: np.ndarray,
     labels: np.ndarray,
     *,
-    output_path: str | Path = "best_model_v2.keras",
+    output_path: str | Path,
     validation_fraction: float = 0.2,
     epochs: int = 50,
     batch_size: int = 64,
 ):
     """Build and train a model using the historical training recipe."""
 
+    _check_destination(output_path)
     if features.ndim != 3 or labels.ndim != 3:
         raise ValueError("features and labels must both be rank-3 arrays")
     if len(features) != len(labels) or len(features) < 2:
@@ -76,6 +85,10 @@ def fine_tune_model(
     batch_size: int = 32,
 ):
     """Continue training an existing checkpoint on prepared labeled examples."""
+
+    _check_destination(output_path)
+    if Path(output_path).exists() and Path(output_path).samefile(model_path):
+        raise ValueError("Fine-tuning requires a distinct output file.")
 
     from tensorflow.keras.models import load_model
 

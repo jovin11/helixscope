@@ -1,0 +1,17 @@
+{
+  "id": "cnn-lstm-v1",
+  "artifact": "best_model_v2.keras",
+  "format": "keras-v3",
+  "keras_version_saved": "3.5.0",
+  "sha256": "2cc08c588cb072880b3a8782393a32758b5a4f178fbbd80bee7b13eec32ec683",
+  "input_shape": [null, 400, 20],
+  "output_shape": [null, 400, 3],
+  "amino_acids": "ACDEFGHIKLMNPQRSTVWY",
+  "classes": ["H", "E", "C"],
+  "encoding": "float32 one-hot, right zero-padding",
+  "scores": "uncalibrated softmax",
+  "training_era_source": "87df51c5e36d965e394c06a2fd3ef775e06503b1",
+  "historical_replay_document": "docs/BASELINE.md",
+  "candidate_validation_sha256": "302c375f5cb7feef435b01dd0971d36443d6cedc3bb68db138cfef1490ccbee6",
+  "serving_reference": "baa324a1600566c506a24d8d65ddb2a8964cd445"
+}
