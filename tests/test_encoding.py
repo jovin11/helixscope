@@ -53,3 +53,22 @@ def test_decode_probabilities_returns_labels_and_confidence():
 
     assert structure == "HEC"
     assert confidence == pytest.approx((0.8, 0.7, 0.7))
+
+
+@pytest.mark.parametrize(("sequence", "symbol"), [("AßC", "ß"), ("ı", "ı")])
+def test_non_ascii_sequence_is_rejected_before_uppercasing(sequence, symbol):
+    from app import create_app
+
+    raw = ">non-ASCII header ß\n" + sequence
+    with pytest.raises(SequenceValidationError) as exc:
+        normalize_sequence(raw)
+    assert exc.value.invalid_residues == (symbol,)
+    client = create_app().test_client()
+    for url, field in [("/predict", "input_data"), ("/api/v1/predict", "sequence")]:
+        result = client.post(url, json={field: raw})
+        assert result.status_code == 422
+        assert result.json["details"]["invalid_residues"] == [symbol]
+
+
+def test_unicode_header_and_whitespace_preserve_ascii_residues():
+    assert normalize_sequence(">β header\na\tc\u2003d") == "ACD"

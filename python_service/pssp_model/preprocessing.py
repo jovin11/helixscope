@@ -48,7 +48,7 @@ def normalize_sequence(raw_sequence: str, *, max_length: int = 400) -> str:
     lines = [line.strip() for line in raw_sequence.strip().splitlines()]
     if lines and lines[0].startswith(">"):
         lines = lines[1:]
-    sequence = "".join("".join(lines).split()).upper()
+    sequence = "".join("".join(lines).split())
 
     if not sequence:
         raise SequenceValidationError("Enter at least one amino-acid residue.")
@@ -59,14 +59,19 @@ def normalize_sequence(raw_sequence: str, *, max_length: int = 400) -> str:
             max_length=max_length,
         )
 
-    invalid_residues = sorted(set(sequence) - set(AMINO_ACIDS))
+    invalid_residues = sorted(
+        {
+            symbol.upper() if symbol.isascii() else symbol
+            for symbol in set(sequence) - set(AMINO_ACIDS + AMINO_ACIDS.lower())
+        }
+    )
     if invalid_residues:
         symbols = ", ".join(invalid_residues)
         raise SequenceValidationError(
             f"Unsupported residue symbol(s): {symbols}.",
             invalid_residues=invalid_residues,
         )
-    return sequence
+    return sequence.upper()
 
 
 def encode_sequence(sequence: str, *, max_length: int = 400) -> NDArray[np.float32]:
