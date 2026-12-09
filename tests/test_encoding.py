@@ -74,7 +74,19 @@ def test_unicode_header_and_whitespace_preserve_ascii_residues():
     assert normalize_sequence(">β header\na\tc\u2003d") == "ACD"
 
 
-@pytest.mark.parametrize("count", [-1, 4, 1.0, True, np.bool_(True)])
+@pytest.mark.parametrize(
+    "count",
+    [
+        -1,
+        4,
+        1.0,
+        True,
+        np.bool_(True),
+        np.timedelta64(1, "s"),
+        np.timedelta64(0),
+        np.timedelta64("NaT"),
+    ],
+)
 def test_decoder_rejects_invalid_counts(count):
     with pytest.raises(ValueError):
         decode_probabilities(np.eye(3), sequence_length=count)

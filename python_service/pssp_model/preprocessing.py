@@ -116,7 +116,7 @@ def decode_probabilities(
             f"Expected prediction shape (sequence_length, 3), received {matrix.shape}."
         )
     if (
-        isinstance(sequence_length, bool)
+        isinstance(sequence_length, (bool, np.timedelta64))
         or not isinstance(sequence_length, (int, np.integer))
         or sequence_length < 0
     ):
