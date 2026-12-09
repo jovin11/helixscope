@@ -8,8 +8,10 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-AMINO_ACIDS = "ACDEFGHIKLMNPQRSTVWY"
-STRUCTURE_CLASSES = ("H", "E", "C")
+from .baseline import CONTRACT
+
+AMINO_ACIDS = CONTRACT["amino_acids"]
+STRUCTURE_CLASSES = tuple(CONTRACT["classes"])
 _AMINO_ACID_INDEX = {residue: index for index, residue in enumerate(AMINO_ACIDS)}
 _STRUCTURE_INDEX = {label: index for index, label in enumerate(STRUCTURE_CLASSES)}
 
@@ -46,7 +48,7 @@ def normalize_sequence(raw_sequence: str, *, max_length: int = 400) -> str:
     lines = [line.strip() for line in raw_sequence.strip().splitlines()]
     if lines and lines[0].startswith(">"):
         lines = lines[1:]
-    sequence = "".join("".join(lines).split()).upper()
+    sequence = "".join("".join(lines).split())
 
     if not sequence:
         raise SequenceValidationError("Enter at least one amino-acid residue.")
@@ -57,14 +59,19 @@ def normalize_sequence(raw_sequence: str, *, max_length: int = 400) -> str:
             max_length=max_length,
         )
 
-    invalid_residues = sorted(set(sequence) - set(AMINO_ACIDS))
+    invalid_residues = sorted(
+        {
+            symbol.upper() if symbol.isascii() else symbol
+            for symbol in set(sequence) - set(AMINO_ACIDS + AMINO_ACIDS.lower())
+        }
+    )
     if invalid_residues:
         symbols = ", ".join(invalid_residues)
         raise SequenceValidationError(
             f"Unsupported residue symbol(s): {symbols}.",
             invalid_residues=invalid_residues,
         )
-    return sequence
+    return sequence.upper()
 
 
 def encode_sequence(sequence: str, *, max_length: int = 400) -> NDArray[np.float32]:
@@ -81,9 +88,7 @@ def encode_sequence(sequence: str, *, max_length: int = 400) -> NDArray[np.float
     return encoding
 
 
-def encode_structures(
-    structure: str, *, max_length: int = 400
-) -> NDArray[np.float32]:
+def encode_structures(structure: str, *, max_length: int = 400) -> NDArray[np.float32]:
     """One-hot encode Q3 labels for model training."""
 
     if len(structure) > max_length:
@@ -100,15 +105,34 @@ def encode_structures(
 def decode_probabilities(
     probabilities: NDArray[np.floating], *, sequence_length: int
 ) -> tuple[str, tuple[float, ...]]:
-    """Decode per-residue probabilities into Q3 labels and confidences."""
+    """Decode the first 0..N rows of an N-by-3 float16/32/64 matrix.
+
+    All rows must sum to one within absolute tolerance 1e-5 in float64.
+    """
 
     matrix = np.asarray(probabilities)
     if matrix.ndim != 2 or matrix.shape[1] != len(STRUCTURE_CLASSES):
         raise ValueError(
             f"Expected prediction shape (sequence_length, 3), received {matrix.shape}."
         )
+    if (
+        isinstance(sequence_length, (bool, np.timedelta64))
+        or not isinstance(sequence_length, (int, np.integer))
+        or sequence_length < 0
+    ):
+        raise ValueError("Residue count must be a nonnegative integer.")
     if matrix.shape[0] < sequence_length:
         raise ValueError("Model returned fewer positions than the input sequence.")
+
+    if matrix.dtype.kind != "f" or matrix.dtype.itemsize not in (2, 4, 8):
+        raise ValueError("Expected float16, float32 or float64 probabilities.")
+    if (
+        not np.isfinite(matrix).all()
+        or (matrix < 0).any()
+        or (matrix > 1).any()
+        or not np.allclose(matrix.sum(axis=1, dtype=np.float64), 1, atol=1e-5, rtol=0)
+    ):
+        raise ValueError("Expected finite probabilities in [0, 1] summing to one.")
 
     trimmed = matrix[:sequence_length]
     indices = np.argmax(trimmed, axis=-1)

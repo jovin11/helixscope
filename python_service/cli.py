@@ -8,8 +8,9 @@ import os
 from pathlib import Path
 
 from pssp_model import ProteinStructurePredictor
+from pssp_model.baseline import resource_root
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = resource_root()
 
 
 def build_parser() -> argparse.ArgumentParser:

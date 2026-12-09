@@ -110,23 +110,53 @@ curl --request POST http://127.0.0.1:5001/api/v1/predict \
   --data '{"sequence":"MKTIIALSYIFCLVFADYKDDDDK"}'
 ```
 
-Example response (confidence values abbreviated):
+Example response from the frozen checkpoint
 
 ```json
 {
   "sequence": "MKTIIALSYIFCLVFADYKDDDDK",
-  "prediction": "CCCHHHHHHHHHHHHCCCCCCCCC",
+  "prediction": "CCCCHHHHHHHHHHHHHHCCCCCC",
+  "confidence": [
+    0.4318,
+    0.4104,
+    0.3676,
+    0.3379,
+    0.3527,
+    0.3796,
+    0.4153,
+    0.4416,
+    0.4698,
+    0.4959,
+    0.5214,
+    0.5598,
+    0.5982,
+    0.6342,
+    0.6516,
+    0.64,
+    0.5909,
+    0.4926,
+    0.5533,
+    0.6262,
+    0.6641,
+    0.6699,
+    0.6506,
+    0.6113
+  ],
   "summary": {
+    "class_counts": {
+      "coil": 10,
+      "helix": 14,
+      "sheet": 0
+    },
     "length": 24,
-    "mean_confidence": 0.7412,
-    "class_counts": {"helix": 12, "sheet": 0, "coil": 12}
+    "mean_confidence": 0.5236
   }
 }
 ```
 
 The original `POST /predict` endpoint and its `input_data` field remain available
 for backward compatibility. `GET /health` reports application and model state
-without loading TensorFlow.
+without loading TensorFlow. `GET /ready` verifies and loads the configured checkpoint and returns 503 if it cannot serve.
 
 Common status codes:
 
@@ -150,7 +180,7 @@ Use `.env.example` as a reference and export values in your runtime environment:
 | `PSSP_PORT` | `5001` | Development server port |
 | `FLASK_DEBUG` | `0` | Enable Flask debug mode locally |
 
-Do not raise the maximum length above 400 without exporting a compatible model.
+The admission limit accepts values from 1 to 400. The CNN–LSTM always receives 400 positions. The model path can identify a relocated copy of the frozen checkpoint.
 
 ## Development
 
@@ -166,7 +196,9 @@ make format            # format maintained Python modules
 To train or fine-tune, install the optional ML dependencies. Prepare NumPy
 feature and label arrays with `pssp_model.preprocessing`, then pass them to
 `pssp_model.training.train_model` or `fine_tune_model`. Architecture experiments
-belong in `pssp_model.model.build_model`.
+belong in `pssp_model.model.build_model`. Supply an unused `output_path` in an existing writable
+directory that supports hard links. Both training and fine-tuning support
+`.keras` (native Keras) and `.h5` or `.hdf5` (legacy HDF5).
 
 ```bash
 python -m pip install -e ".[ml,dev]"
@@ -209,11 +241,10 @@ snapshot and superseded checkpoints are excluded from the build context.
 
 ## Model and data notes
 
-The checked-in model was saved with Keras 3.5 in August 2024. The original
+The checked-in model was saved with Keras 3.5 in August 2024. [Baseline identity, reproducible historical replay and regression checks](docs/BASELINE.md) document the v1.0.1 contract. The original
 experiment notes report approximately **72–73% validation accuracy**. That number
 is retained as historical context, not presented as a reproducible benchmark:
-the repository does not include the exact split manifest or a padding-aware,
-held-out evaluation report.
+the exact original run manifest and independent held-out evaluation are missing.
 
 Training labels were derived from PDB `HELIX` and `SHEET` records, with remaining
 positions assigned to coil. The tracked `data/pdb_ids.txt` manifest records the

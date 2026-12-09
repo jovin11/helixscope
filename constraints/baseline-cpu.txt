@@ -1,0 +1,4 @@
+# CPU numerical reference stack, Python 3.11 on Linux CI.
+tensorflow==2.18.1
+keras==3.10.0
+numpy==2.0.2

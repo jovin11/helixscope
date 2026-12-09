@@ -48,19 +48,19 @@ validated bioinformatics tools and experimental evidence.
 
 ## Training data and labels
 
-The original pipeline downloads and parses Protein Data Bank records. It extracts
-protein sequences from `SEQRES`, maps residue indices using `DBREF` and `SEQADV`,
-and obtains Q3 labels from PDB `HELIX` and `SHEET` annotations. Residues not covered
-by those records are labeled coil.
-
-The repository retains a snapshot of 2,234 `.ent` files. It does not currently
-retain a machine-readable manifest that identifies the exact training and
-validation membership for the saved model.
+The training-era parser at `87df51c` read SEQRES, estimated author residue
+numbers from DBREF starts, applied HELIX and SHEET ranges, and filled uncovered
+positions with coil. Subsequent revisions changed the mapping and used SEQADV.
+The tracked manifest lists 2,234 structures. The original files and the August
+script's ordered list of 2,097 candidate inputs are recoverable from Git.
 
 ## Evaluation
 
-Original experiment comments record validation accuracy of approximately 0.72–0.73.
-This is a historical development result, not a publication-quality benchmark.
+An offline replay against a candidate historical split gave 359,834/492,000
+agreement across all slots (73.14%) and 160,411/278,347 (57.63%) after
+excluding padding. The original run membership remains unverified. See
+[Historical replay and verification](BASELINE.md) for assumptions, sequence
+overlap, denominators, commands and the distinction from a held-out benchmark.
 The following artifacts are missing and should be recreated before comparing this
 model with other methods:
 

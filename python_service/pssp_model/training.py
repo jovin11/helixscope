@@ -1,23 +1,56 @@
 """Explicit training and fine-tuning entry points for prepared NumPy datasets.
 
+Outputs require an unused filename in an existing writable directory on a
+filesystem supporting hard links. Failed runs discard staged checkpoints.
 Dataset collection is deliberately outside CI. Callers provide arrays shaped
 ``(samples, sequence_length, 20)`` and ``(samples, sequence_length, 3)``.
 """
 
 from __future__ import annotations
 
+import os
+from contextlib import contextmanager
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 
 from .model import build_model
 
 
+@contextmanager
+def _new_checkpoint(output_path: str | Path):
+    """Stage on the destination filesystem and publish only to an unused name."""
+    path = Path(output_path).absolute()
+    if path.suffix not in {".keras", ".h5", ".hdf5"}:
+        raise ValueError("Choose a new .keras or HDF5 checkpoint path.")
+    try:
+        path.lstat()  # Includes dangling symlinks; propagate invalid path errors.
+    except FileNotFoundError:
+        pass
+    else:
+        raise FileExistsError(f"Checkpoint destination already exists: {path}")
+    with TemporaryDirectory(dir=path.parent) as directory:
+        staging_dir = Path(directory)
+        # Exercise the same directory boundary as publication, under a private name.
+        probe = staging_dir / "probe"
+        probe.touch()
+        probe_link = path.parent / f".{staging_dir.name}.link-probe"
+        os.link(probe, probe_link)
+        probe_link.unlink()
+        # ModelCheckpoint recognizes the .h5 spelling of legacy HDF5.
+        suffix = ".h5" if path.suffix == ".hdf5" else path.suffix
+        staged = staging_dir / ("checkpoint" + suffix)
+        yield staged
+        # Atomic even if another process claimed the final name during fit.
+        os.link(staged, path)
+
+
 def train_model(
     features: np.ndarray,
     labels: np.ndarray,
     *,
-    output_path: str | Path = "best_model_v2.keras",
+    output_path: str | Path,
     validation_fraction: float = 0.2,
     epochs: int = 50,
     batch_size: int = 64,
@@ -35,34 +68,35 @@ def train_model(
     if split_index == 0 or split_index == len(features):
         raise ValueError("validation_fraction produces an empty dataset split")
 
-    from tensorflow.keras.callbacks import (
-        EarlyStopping,
-        ModelCheckpoint,
-        ReduceLROnPlateau,
-    )
+    with _new_checkpoint(output_path) as staged:
+        from tensorflow.keras.callbacks import (
+            EarlyStopping,
+            ModelCheckpoint,
+            ReduceLROnPlateau,
+        )
 
-    model = build_model(
-        sequence_length=features.shape[1],
-        num_features=features.shape[2],
-        num_classes=labels.shape[2],
-    )
-    callbacks = [
-        ModelCheckpoint(
-            str(output_path), monitor="val_accuracy", save_best_only=True, mode="max"
-        ),
-        EarlyStopping(monitor="val_loss", patience=10, restore_best_weights=True),
-        ReduceLROnPlateau(
-            monitor="val_loss", factor=0.5, patience=2, min_lr=1e-6, verbose=1
-        ),
-    ]
-    history = model.fit(
-        features[:split_index],
-        labels[:split_index],
-        validation_data=(features[split_index:], labels[split_index:]),
-        epochs=epochs,
-        batch_size=batch_size,
-        callbacks=callbacks,
-    )
+        callbacks = [
+            ModelCheckpoint(
+                str(staged), monitor="val_accuracy", save_best_only=True, mode="max"
+            ),
+            EarlyStopping(monitor="val_loss", patience=10, restore_best_weights=True),
+            ReduceLROnPlateau(
+                monitor="val_loss", factor=0.5, patience=2, min_lr=1e-6, verbose=1
+            ),
+        ]
+        model = build_model(
+            sequence_length=features.shape[1],
+            num_features=features.shape[2],
+            num_classes=labels.shape[2],
+        )
+        history = model.fit(
+            features[:split_index],
+            labels[:split_index],
+            validation_data=(features[split_index:], labels[split_index:]),
+            epochs=epochs,
+            batch_size=batch_size,
+            callbacks=callbacks,
+        )
     return model, history
 
 
@@ -77,9 +111,10 @@ def fine_tune_model(
 ):
     """Continue training an existing checkpoint on prepared labeled examples."""
 
-    from tensorflow.keras.models import load_model
+    with _new_checkpoint(output_path) as staged:
+        from tensorflow.keras.models import load_model
 
-    model = load_model(model_path)
-    history = model.fit(features, labels, epochs=epochs, batch_size=batch_size)
-    model.save(output_path)
+        model = load_model(model_path)
+        history = model.fit(features, labels, epochs=epochs, batch_size=batch_size)
+        model.save(staged)
     return model, history
