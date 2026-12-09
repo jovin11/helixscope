@@ -24,7 +24,11 @@ def _new_checkpoint(output_path: str | Path):
     path = Path(output_path).absolute()
     if path.suffix not in {".keras", ".h5", ".hdf5"}:
         raise ValueError("Choose a new .keras or HDF5 checkpoint path.")
-    if os.path.lexists(path):
+    try:
+        path.lstat()  # Includes dangling symlinks; propagate invalid path errors.
+    except FileNotFoundError:
+        pass
+    else:
         raise FileExistsError(f"Checkpoint destination already exists: {path}")
     with TemporaryDirectory(dir=path.parent) as directory:
         staged = Path(directory) / ("checkpoint" + path.suffix)

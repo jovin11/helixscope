@@ -125,3 +125,16 @@ def test_unavailable_loader_is_retryable(monkeypatch):
     assert client.get("/health").json["model"]["loaded"] is False
     assert client.post("/predict", json={"sequence": "A"}).status_code == 503
     assert len(calls) == 2
+
+
+def test_invalid_checkpoint_paths_fail_before_training(tmp_path):
+    x, y = np.zeros((2, 400, 20)), np.zeros((2, 400, 3))
+    for path, error in [
+        (tmp_path / "result.txt", ValueError),
+        (tmp_path / "absent" / "result.keras", FileNotFoundError),
+        (tmp_path / ("x" * 5000 + ".keras"), OSError),
+    ]:
+        with pytest.raises(error):
+            train_model(x, y, output_path=path)
+        with pytest.raises(error):
+            fine_tune_model(tmp_path / "unused", x, y, output_path=path)
