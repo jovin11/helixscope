@@ -38,7 +38,9 @@ def _new_checkpoint(output_path: str | Path):
         probe_link = path.parent / f".{staging_dir.name}.link-probe"
         os.link(probe, probe_link)
         probe_link.unlink()
-        staged = staging_dir / ("checkpoint" + path.suffix)
+        # ModelCheckpoint recognizes the .h5 spelling of legacy HDF5.
+        suffix = ".h5" if path.suffix == ".hdf5" else path.suffix
+        staged = staging_dir / ("checkpoint" + suffix)
         yield staged
         # Atomic even if another process claimed the final name during fit.
         os.link(staged, path)
@@ -73,11 +75,6 @@ def train_model(
             ReduceLROnPlateau,
         )
 
-        model = build_model(
-            sequence_length=features.shape[1],
-            num_features=features.shape[2],
-            num_classes=labels.shape[2],
-        )
         callbacks = [
             ModelCheckpoint(
                 str(staged), monitor="val_accuracy", save_best_only=True, mode="max"
@@ -87,6 +84,11 @@ def train_model(
                 monitor="val_loss", factor=0.5, patience=2, min_lr=1e-6, verbose=1
             ),
         ]
+        model = build_model(
+            sequence_length=features.shape[1],
+            num_features=features.shape[2],
+            num_classes=labels.shape[2],
+        )
         history = model.fit(
             features[:split_index],
             labels[:split_index],

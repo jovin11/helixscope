@@ -111,3 +111,25 @@ def test_descriptor_provenance_is_installed():
     assert CONTRACT["candidate_validation_sha256"] in document.read_text(
         encoding="utf-8"
     )
+
+
+def test_hdf5_training_callback_publishes_loadable_model(tmp_path, monkeypatch):
+    import tensorflow as tf
+    from pssp_model.training import train_model
+
+    model = tf.keras.Sequential([tf.keras.Input((1,)), tf.keras.layers.Dense(1)])
+    model.compile(loss="mse")
+
+    def save_at_epoch_end(*args, callbacks, **kwargs):
+        checkpoint = callbacks[0]
+        checkpoint.set_model(model)
+        checkpoint.on_epoch_end(0, {"val_accuracy": 1.0})
+
+    monkeypatch.setattr(model, "fit", save_at_epoch_end)
+    monkeypatch.setattr("pssp_model.training.build_model", lambda **kwargs: model)
+    target = tmp_path / "result.hdf5"
+    data = np.ones((2, 1, 1))
+    train_model(data, data, output_path=target)
+    restored = tf.keras.models.load_model(target, compile=False)
+    for actual, expected in zip(restored.get_weights(), model.get_weights()):
+        np.testing.assert_array_equal(actual, expected)

@@ -196,7 +196,9 @@ make format            # format maintained Python modules
 To train or fine-tune, install the optional ML dependencies. Prepare NumPy
 feature and label arrays with `pssp_model.preprocessing`, then pass them to
 `pssp_model.training.train_model` or `fine_tune_model`. Architecture experiments
-belong in `pssp_model.model.build_model`. Supply an explicit, separate `output_path` for each training run.
+belong in `pssp_model.model.build_model`. Supply an unused `output_path` in an existing writable
+directory that supports hard links. Both training and fine-tuning support
+`.keras` (native Keras) and `.h5` or `.hdf5` (legacy HDF5).
 
 ```bash
 python -m pip install -e ".[ml,dev]"
