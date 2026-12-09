@@ -138,3 +138,28 @@ def test_invalid_checkpoint_paths_fail_before_training(tmp_path):
             train_model(x, y, output_path=path)
         with pytest.raises(error):
             fine_tune_model(tmp_path / "unused", x, y, output_path=path)
+
+
+def test_link_restriction_precedes_model_initialization(tmp_path, monkeypatch):
+    target = tmp_path / "result.keras"
+
+    def deny_link(source, destination):
+        assert source.is_file()
+        assert source.parent.parent == destination.parent == tmp_path
+        assert destination != target
+        raise PermissionError("Hard links restricted")
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("Model initialized before link probe")
+
+    monkeypatch.setattr(os, "link", deny_link)
+    monkeypatch.setattr("pssp_model.training.build_model", unexpected)
+    monkeypatch.setitem(
+        sys.modules, "tensorflow.keras.models", SimpleNamespace(load_model=unexpected)
+    )
+    x, y = np.zeros((2, 400, 20)), np.zeros((2, 400, 3))
+    with pytest.raises(PermissionError, match="Hard links restricted"):
+        train_model(x, y, output_path=target)
+    with pytest.raises(PermissionError, match="Hard links restricted"):
+        fine_tune_model(tmp_path / "unused", x, y, output_path=target)
+    assert list(tmp_path.iterdir()) == []

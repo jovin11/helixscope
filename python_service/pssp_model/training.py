@@ -31,7 +31,14 @@ def _new_checkpoint(output_path: str | Path):
     else:
         raise FileExistsError(f"Checkpoint destination already exists: {path}")
     with TemporaryDirectory(dir=path.parent) as directory:
-        staged = Path(directory) / ("checkpoint" + path.suffix)
+        staging_dir = Path(directory)
+        # Exercise the same directory boundary as publication, under a private name.
+        probe = staging_dir / "probe"
+        probe.touch()
+        probe_link = path.parent / f".{staging_dir.name}.link-probe"
+        os.link(probe, probe_link)
+        probe_link.unlink()
+        staged = staging_dir / ("checkpoint" + path.suffix)
         yield staged
         # Atomic even if another process claimed the final name during fit.
         os.link(staged, path)
