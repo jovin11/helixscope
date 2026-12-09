@@ -8,8 +8,10 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-AMINO_ACIDS = "ACDEFGHIKLMNPQRSTVWY"
-STRUCTURE_CLASSES = ("H", "E", "C")
+from .baseline import CONTRACT
+
+AMINO_ACIDS = CONTRACT["amino_acids"]
+STRUCTURE_CLASSES = tuple(CONTRACT["classes"])
 _AMINO_ACID_INDEX = {residue: index for index, residue in enumerate(AMINO_ACIDS)}
 _STRUCTURE_INDEX = {label: index for index, label in enumerate(STRUCTURE_CLASSES)}
 
@@ -81,9 +83,7 @@ def encode_sequence(sequence: str, *, max_length: int = 400) -> NDArray[np.float
     return encoding
 
 
-def encode_structures(
-    structure: str, *, max_length: int = 400
-) -> NDArray[np.float32]:
+def encode_structures(structure: str, *, max_length: int = 400) -> NDArray[np.float32]:
     """One-hot encode Q3 labels for model training."""
 
     if len(structure) > max_length:
@@ -109,6 +109,16 @@ def decode_probabilities(
         )
     if matrix.shape[0] < sequence_length:
         raise ValueError("Model returned fewer positions than the input sequence.")
+
+    if not np.issubdtype(matrix.dtype, np.floating):
+        raise ValueError("Expected floating-point probabilities.")
+    if (
+        not np.isfinite(matrix).all()
+        or (matrix < 0).any()
+        or (matrix > 1).any()
+        or not np.allclose(matrix.sum(axis=1), 1, atol=1e-5, rtol=0)
+    ):
+        raise ValueError("Expected finite probabilities in [0, 1] summing to one.")
 
     trimmed = matrix[:sequence_length]
     indices = np.argmax(trimmed, axis=-1)

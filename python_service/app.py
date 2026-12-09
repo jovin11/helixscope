@@ -8,13 +8,14 @@ prediction request, keeping health checks fast and inexpensive.
 from __future__ import annotations
 
 import os
-from pathlib import Path
 from typing import Any
 
 from flask import Flask, jsonify, render_template, request
 from pssp_model import ProteinStructurePredictor, SequenceValidationError
+from pssp_model.baseline import resource_root
+from pssp_model.inference import ModelUnavailable
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = resource_root()
 DEFAULT_MODEL_PATH = PROJECT_ROOT / "best_model_v2.keras"
 
 
@@ -65,6 +66,14 @@ def create_app(
             }
         )
 
+    @app.get("/ready")
+    def ready():
+        try:
+            prediction_service.ensure_loaded()
+        except ModelUnavailable:
+            return jsonify({"error": "The prediction model is unavailable."}), 503
+        return jsonify({"status": "ready"})
+
     @app.errorhandler(413)
     def payload_too_large(_error):
         return jsonify({"error": "Request body exceeds the 64 KiB limit."}), 413
@@ -83,8 +92,8 @@ def create_app(
             result = prediction_service.predict(sequence)
         except SequenceValidationError as exc:
             return jsonify({"error": str(exc), "details": exc.to_dict()}), 422
-        except FileNotFoundError:
-            app.logger.exception("Configured model file was not found")
+        except ModelUnavailable:
+            app.logger.exception("Configured model unavailable")
             return jsonify({"error": "The prediction model is unavailable."}), 503
         except Exception:
             app.logger.exception("Prediction failed")
